@@ -2,8 +2,8 @@ import os
 from dotenv import load_dotenv 
 from groq import Groq 
 from qdrant_client import QdrantClient 
-from qdrant_client.models import Distance, VectorParams, PointStruct
-from sentence_transformers import SentenceTransformer 
+from qdrant_client.models import Distance, VectorParams, PointStruct 
+from sentence_transformers import SentenceTransformer
 
 load_dotenv()
 
@@ -12,14 +12,13 @@ QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 client = QdrantClient(url = QDRANT_URL, api_key = QDRANT_API_KEY)
-
-print("connected to qdrant cloud")
+print("Connected to qdrant cloud")
 
 COLLECTION_NAME = "knowledge"
 EMBEDDING_SIZE = 384
 
 if client.collection_exists(COLLECTION_NAME):
-    print(f"deleteing existing collection: {COLLECTION_NAME}")
+    print(f"deleting existing collection : {COLLECTION_NAME}")
     client.delete_collection(COLLECTION_NAME)
 
 client.create_collection(
@@ -34,49 +33,46 @@ print(f"create collection: {COLLECTION_NAME}")
 print(f"vector size: {EMBEDDING_SIZE}")
 print("Distance : COSINE")
 
-# load txt...
-with open("knowledge.txt", "r", encoding = "utf-8") as f:
+# load txt 
+with open("knowledge.txt", "r", encoding="utf-8") as f:
     documents = [
         line.strip()
-        for line in f 
+        for line in f
         if line.strip()
     ]
 
 print(f"loaded {len(documents)} documents")
 
-# load model 
+# here in this step load the embedding model
 print("load embedding model")
-
 model = SentenceTransformer("all-MiniLM-L6-v2")
-print("embedding model is ready")
+print("embdding model is ready")
 
 embeddings = model.encode(documents)
 
 print(f"generated {len(documents)} embeddings")
-print(f"size {len(documents[0])} embedding")
+print(f"size {len(documents[0])} embeddings")
 
-# create qdrants points 
+# now at this point we create qdrant points 
 points = []
 
-for i, embedding in enumerate(embeddings):
+for i, embedding in enumerate(documents):
     point = PointStruct(
-        id = i + 1,
+        id = id + 1,
         vector = embedding.tolist(),
-        payload = {
-            "text": documents[i]
-        }
+        payload = {"text": documents[i]}
     )
     points.append(point)
 
-# upload to qdrant 
+# upload our embedding into qdrant 
 client.upsert(
     collection_name = COLLECTION_NAME,
     points = points 
 )
 
-print(f"upload {len(points)} document to qdrant")
+print(f"upload {len(points)} documents to qdrant")
 
-# search in qdrant 
+# search to qdrant 
 def search(query, top_k=3):
     query_vector = model.encode(query).tolist()
 
@@ -89,17 +85,16 @@ def search(query, top_k=3):
 
     return results
 
-query = "how many vacations do i get?"
+# this is just a test search 
+query = "how many vacations do i get ?"
 results = search(query, top_k=3)
 
-print("\nSearch results:")
-
 for result in results:
-    print(f"Score {result.score: .3f}")
+    print(f"result score {result.score: .3f}")
     print(result.payload["text"])
     print()
 
-groq_client = Groq(api_key = GROQ_API_KEY)
+groq_client = Groq(api_key=GROQ_API_KEY)
 groq_model = "openai/gpt-oss-120b"
 
 def ask_llm(question, context):
@@ -114,33 +109,178 @@ def ask_llm(question, context):
     "I don't know based on the provided information."
     """
 
-    response = groq_client.chat.completions.create(
-        model = groq_model, 
-        messages = [
-            {
-                "role": "user",
-                "content": prompt 
-            }
-        ]
-    )
+    messages = [
+        {
+            "role": "user",
+            "context": prompt
+        }
+    ]
+
+    response = groq_client.chat.completions.create(model=groq_model, messages = messages)
 
     answer = response.choices[0].message.content
     return answer
 
-# complete rag pipeline
+# complete rag pipeline 
 question = "How many days i can work from office and on which days"
-
 results = search(question, top_k=3)
 
-# extract text from search results 
+# extract text from search result 
 context = "\n".join(
     result.payload["text"]
-    for result in results
+    for result in results 
 )
 
 answer = ask_llm(question, context)
 print("\nFinal answer")
 print(answer)
+
+
+
+
+# import os 
+# from dotenv import load_dotenv 
+# from groq import Groq 
+# from qdrant_client import QdrantClient 
+# from qdrant_client.models import Distance, VectorParams, PointStruct
+# from sentence_transformers import SentenceTransformer 
+
+# load_dotenv()
+
+# QDRANT_URL = os.getenv("QDRANT_URL")
+# QDRANT_API_KEY = os.getenv("QDRANT_API_KEY")
+# GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+
+# client = QdrantClient(url = QDRANT_URL, api_key = QDRANT_API_KEY)
+
+# print("connected to qdrant cloud")
+
+# COLLECTION_NAME = "knowledge"
+# EMBEDDING_SIZE = 384
+
+# if client.collection_exists(COLLECTION_NAME):
+#     print(f"deleteing existing collection: {COLLECTION_NAME}")
+#     client.delete_collection(COLLECTION_NAME)
+
+# client.create_collection(
+#     collection_name = COLLECTION_NAME,
+#     vectors_config = VectorParams(
+#         size = EMBEDDING_SIZE,
+#         distance = Distance.COSINE
+#     )
+# )
+
+# print(f"create collection: {COLLECTION_NAME}")
+# print(f"vector size: {EMBEDDING_SIZE}")
+# print("Distance : COSINE")
+
+# # load txt...
+# with open("knowledge.txt", "r", encoding = "utf-8") as f:
+#     documents = [
+#         line.strip()
+#         for line in f 
+#         if line.strip()
+#     ]
+
+# print(f"loaded {len(documents)} documents")
+
+# # load model 
+# print("load embedding model")
+
+# model = SentenceTransformer("all-MiniLM-L6-v2")
+# print("embedding model is ready")
+
+# embeddings = model.encode(documents)
+
+# print(f"generated {len(documents)} embeddings")
+# print(f"size {len(documents[0])} embedding")
+
+# # create qdrants points 
+# points = []
+
+# for i, embedding in enumerate(embeddings):
+#     point = PointStruct(
+#         id = i + 1,
+#         vector = embedding.tolist(),
+#         payload = {
+#             "text": documents[i]
+#         }
+#     )
+#     points.append(point)
+
+# # upload to qdrant 
+# client.upsert(
+#     collection_name = COLLECTION_NAME,
+#     points = points 
+# )
+
+# print(f"upload {len(points)} document to qdrant")
+
+# # search in qdrant 
+# def search(query, top_k=3):
+#     query_vector = model.encode(query).tolist()
+
+#     results = client.query_points(
+#         collection_name = COLLECTION_NAME,
+#         query = query_vector,
+#         limit = top_k,
+#         with_payload = True
+#     ).points
+
+#     return results
+
+# query = "how many vacations do i get?"
+# results = search(query, top_k=3)
+
+# print("\nSearch results:") 
+
+# for result in results:
+#     print(f"Score {result.score: .3f}")
+#     print(result.payload["text"])
+#     print()
+
+# groq_client = Groq(api_key = GROQ_API_KEY)
+# groq_model = "openai/gpt-oss-120b"
+
+# def ask_llm(question, context):
+#     prompt = f"""
+#     answer the question using only the information provided below.
+
+#     Context: {context}
+
+#     Questions: {question}
+
+#     If the answer is not present in the context, say:
+#     "I don't know based on the provided information."
+#     """
+
+#     response = groq_client.chat.completions.create(
+#         model = groq_model, 
+#         messages = [
+#             {
+#                 "role": "user",
+#                 "content": prompt 
+#             }
+#         ]
+#     )
+
+#     answer = response.choices[0].message.content
+#     return answer
+
+# # complete rag pipeline
+# question = "How many days i can work from office and on which days"
+
+# results = search(question, top_k=3)
+
+# # extract text from search results 
+# context = "\n".join(
+#     result.payload["text"]
+#     for result in results
+# )
+
+# answer = ask_llm(question, context)
+# print("\nFinal answer")
+# print(answer)
 
 
 
