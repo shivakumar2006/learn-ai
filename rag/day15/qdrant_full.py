@@ -155,11 +155,11 @@ def ask_llm(question, context):
     messages = [
         {
             "role": "user",
-            "context": prompt
+            "content": prompt
         }
     ]
 
-    response = groq_client.chat.completions.create(model = groq_model, messages=messages)
+    response = groq_client.chat.completions.create(model=groq_model, messages=messages)
 
     return response.choices[0].message.content
 
